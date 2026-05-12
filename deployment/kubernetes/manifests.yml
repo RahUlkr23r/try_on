@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: virtualtryon
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: virtualtryon
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: auth-service }
+  template:
+    metadata:
+      labels: { app: auth-service }
+    spec:
+      containers:
+        - name: auth-service
+          image: AUTH_IMAGE
+          ports: [{ containerPort: 8001 }]
+          envFrom: [{ configMapRef: { name: app-config } }, { secretRef: { name: app-secrets } }]
+          resources:
+            requests: { cpu: "250m", memory: "512Mi" }
+            limits: { cpu: "1000m", memory: "1Gi" }
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8001 }, initialDelaySeconds: 30 }
+          livenessProbe: { httpGet: { path: /actuator/health, port: 8001 }, initialDelaySeconds: 60 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-service
+  namespace: virtualtryon
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: ai-service }
+  template:
+    metadata:
+      labels: { app: ai-service }
+    spec:
+      nodeSelector: { workload: ai }
+      tolerations:
+        - { key: "nvidia.com/gpu", operator: "Exists", effect: "NoSchedule" }
+      containers:
+        - name: ai-service
+          image: AI_IMAGE
+          ports: [{ containerPort: 8007 }]
+          envFrom: [{ configMapRef: { name: app-config } }, { secretRef: { name: app-secrets } }]
+          resources:
+            requests: { cpu: "1000m", memory: "4Gi", nvidia.com/gpu: "1" }
+            limits: { cpu: "4000m", memory: "8Gi", nvidia.com/gpu: "1" }
+          readinessProbe: { httpGet: { path: /health, port: 8007 }, initialDelaySeconds: 60 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ai-service-hpa
+  namespace: virtualtryon
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: ai-service }
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }
+    - type: Resource
+      resource: { name: memory, target: { type: Utilization, averageUtilization: 80 } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: virtualtryon
+spec:
+  selector: { app: auth-service }
+  ports: [{ port: 8001, targetPort: 8001 }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-service
+  namespace: virtualtryon
+spec:
+  selector: { app: ai-service }
+  ports: [{ port: 8007, targetPort: 8007 }]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: virtualtryon
+data:
+  DB_HOST: "virtualtryon-db.xxxx.ap-south-1.rds.amazonaws.com"
+  DB_PORT: "5432"
+  DB_NAME: "virtualtryon"
+  MONGO_HOST: "virtualtryon-mongo.xxxx.docdb.amazonaws.com"
+  REDIS_HOST: "virtualtryon-redis.xxxx.cache.amazonaws.com"
+  KAFKA_SERVERS: "virtualtryon-kafka-1.xxxx.kafka.ap-south-1.amazonaws.com:9092"
+  MODEL_DEVICE: "cuda"
+  S3_BUCKET: "virtualtryon-assets-production"

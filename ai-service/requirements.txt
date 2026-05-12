@@ -1,0 +1,42 @@
+# Virtual Try-On AI Service Dependencies
+# Core
+fastapi==0.111.0
+uvicorn[standard]==0.29.0
+python-multipart==0.0.9
+pydantic==2.7.0
+pydantic-settings==2.2.1
+
+# AI/ML
+torch==2.2.2
+torchvision==0.17.2
+Pillow==10.3.0
+opencv-python-headless==4.9.0.80
+numpy==1.26.4
+scipy==1.13.0
+
+# CLIP (OpenAI)
+open-clip-torch==2.24.0
+
+# Pose Estimation
+mediapipe==0.10.11
+
+# Message Queue
+kafka-python==2.0.2
+confluent-kafka==2.4.0
+
+# Database
+pymongo==4.6.3
+motor==3.4.0
+redis==5.0.3
+
+# AWS
+boto3==1.34.69
+botocore==1.34.69
+
+# Monitoring
+prometheus-client==0.20.0
+
+# Utils
+python-dotenv==1.0.1
+httpx==0.27.0
+tenacity==8.2.3

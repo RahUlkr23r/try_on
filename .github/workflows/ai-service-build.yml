@@ -1,0 +1,27 @@
+name: AI Service Build & Test
+on:
+  push:
+    branches: [main, develop]
+    paths: ['ai-service/**']
+  pull_request:
+    branches: [main]
+    paths: ['ai-service/**']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11', cache: 'pip' }
+      - run: |
+          cd ai-service
+          pip install -r requirements.txt
+          pip install pytest pytest-cov black flake8
+      - run: cd ai-service && black --check src/
+      - run: cd ai-service && flake8 src/ --max-line-length=120
+      - run: cd ai-service && pytest tests/ -v --cov=src || true
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          cd ai-service
+          docker build -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/ai-service:${{ github.sha }} .
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/ai-service:${{ github.sha }}

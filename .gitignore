@@ -1,0 +1,66 @@
+# Java
+target/
+*.class
+*.jar
+*.war
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+bin/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.venv/
+venv/
+*.egg
+.eggs/
+
+# Node
+node_modules/
+npm-debug.log*
+.expo/
+*.jsbundle
+
+# React Native
+android/app/build/
+ios/Pods/
+ios/build/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfplan
+
+# Models (large files)
+ai-service/models/*.pt
+ai-service/models/*.pth
+ai-service/models/*.bin
+ai-service/models/*.onnx
+
+# Logs
+*.log
+logs/

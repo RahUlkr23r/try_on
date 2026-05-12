@@ -1,0 +1,26 @@
+name: Backend Build & Test
+on:
+  push:
+    branches: [main, develop]
+    paths: ['backend/**']
+  pull_request:
+    branches: [main]
+    paths: ['backend/**']
+env:
+  REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '21', distribution: 'temurin', cache: maven }
+      - run: cd backend && mvn -B clean test
+      - run: cd backend && mvn -B verify
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          cd backend && mvn -B clean package -DskipTests
+          for svc in auth-service user-service tryon-service payment-service recommendation-service admin-service api-gateway; do
+            docker build -t $REGISTRY/$svc:${{ github.sha }} $svc/
+            docker push $REGISTRY/$svc:${{ github.sha }}
+          done

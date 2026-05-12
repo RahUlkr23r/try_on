@@ -1,0 +1,20 @@
+name: Deploy to Production
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/GitHubActionsRole
+          aws-region: ap-south-1
+      - run: |
+          aws eks update-kubeconfig --name virtualtryon-cluster --region ap-south-1
+          kubectl set image deployment/auth-service auth-service=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/auth-service:${{ github.sha }} -n virtualtryon
+          kubectl set image deployment/tryon-service tryon-service=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/tryon-service:${{ github.sha }} -n virtualtryon
+          kubectl set image deployment/ai-service ai-service=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/ai-service:${{ github.sha }} -n virtualtryon
+          kubectl rollout status deployment/auth-service -n virtualtryon --timeout=5m

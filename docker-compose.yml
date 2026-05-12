@@ -1,0 +1,179 @@
+version: '3.9'
+
+services:
+  # ─────────────────── Infrastructure ───────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: vt-postgres
+    environment:
+      POSTGRES_DB: virtualtryon
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:7.0
+    container_name: vt-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: vt-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: vt-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: vt-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ─────────────────── Backend Services ───────────────────
+  auth-service:
+    build:
+      context: ./backend/auth-service
+      dockerfile: Dockerfile
+    container_name: vt-auth
+    ports:
+      - "8001:8001"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: virtualtryon
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: virtualtryon-super-secret-key-must-be-at-least-256-bits-long-for-hs256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles:
+      - full
+
+  tryon-service:
+    build:
+      context: ./backend/tryon-service
+      dockerfile: Dockerfile
+    container_name: vt-tryon
+    ports:
+      - "8003:8003"
+    environment:
+      DB_HOST: postgres
+      MONGO_HOST: mongodb
+      REDIS_HOST: redis
+      KAFKA_SERVERS: kafka:29092
+      JWT_SECRET: virtualtryon-super-secret-key-must-be-at-least-256-bits-long-for-hs256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    profiles:
+      - full
+
+  # ─────────────────── AI Service ───────────────────
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: vt-ai
+    ports:
+      - "8007:8007"
+    environment:
+      KAFKA_SERVERS: kafka:29092
+      MONGO_URI: mongodb://mongodb:27017/virtualtryon
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      S3_BUCKET: virtualtryon-assets
+      MODEL_DEVICE: cpu
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ai_models:/app/models
+    profiles:
+      - full
+
+  # ─────────────────── API Gateway ───────────────────
+  api-gateway:
+    build:
+      context: ./backend/api-gateway
+      dockerfile: Dockerfile
+    container_name: vt-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      AUTH_HOST: auth-service
+      USER_HOST: user-service
+      TRYON_HOST: tryon-service
+      PAYMENT_HOST: payment-service
+      RECOMMENDATION_HOST: recommendation-service
+      ADMIN_HOST: admin-service
+      AI_HOST: ai-service
+      REDIS_HOST: redis
+      JWT_SECRET: virtualtryon-super-secret-key-must-be-at-least-256-bits-long-for-hs256
+    depends_on:
+      redis:
+        condition: service_healthy
+    profiles:
+      - full
+
+volumes:
+  postgres_data:
+  mongo_data:
+  ai_models:

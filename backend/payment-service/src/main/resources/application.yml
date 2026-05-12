@@ -1,0 +1,18 @@
+server:
+  port: 8004
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:virtualtryon}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:rzp_test_dummy}
+  key-secret: ${RAZORPAY_KEY_SECRET:dummy_secret}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:webhook_secret}
+jwt:
+  secret: ${JWT_SECRET:virtualtryon-super-secret-key-must-be-at-least-256-bits-long-for-hs256}
